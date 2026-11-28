@@ -284,3 +284,12 @@ https://github.com/user-attachments/assets/b91a89cc-f32b-46f3-95ac-fcf6d19f8e58
 ## License
 
 [MIT](LICENSE)
+
+
+## Free Multimodal Studio direction
+
+This fork is being expanded from anime-only production toward multiple visual styles: 2D/3D anime, photorealistic cinematic video, documentary/nature, fantasy, sci-fi, horror, product and social videos.
+
+**Important status:** the current generation pipeline still uses paid Fal-hosted image/video/audio models. The zero-paid-API local backend is not implemented yet. The goal is a strict `Free Local` mode using local open model workflows (for example through ComfyUI), with no paid fallback. FFmpeg editing is free, but animating a still image with pan/zoom is not the same as AI video generation. Local AI video generation needs capable compute; a phone can control a remote machine, but cannot make a rented GPU free.
+
+See [Free Local Studio implementation plan](docs/FREE-LOCAL-STUDIO.md) for the provider architecture, model candidates, cost policy and acceptance tests.
