@@ -6,7 +6,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parent
-REPO = ROOT.parents[3]
+REPO = ROOT.parents[2]
 OUT = REPO / "output" / "free-studio"
 OUT.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(REPO / "skills/make-an-anime/scripts/tools/python"))
@@ -32,7 +32,17 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
     def do_GET(self):
-        if urlparse(self.path).path == "/api/health":
+        parsed = urlparse(self.path)
+        if parsed.path.startswith("/files/"):
+            try:
+                target = safe_path(parsed.path[len("/files/"):])
+                if not target.is_file(): return self.send_json(404, {"error":"File tidak ditemukan"})
+                body = target.read_bytes()
+                self.send_response(200); self.send_header("Content-Type", "video/mp4" if target.suffix.lower()==".mp4" else "application/octet-stream")
+                self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+                return
+            except Exception as e: return self.send_json(400, {"error":str(e)})
+        if parsed.path == "/api/health":
             import urllib.request
             try:
                 urllib.request.urlopen(os.getenv("COMFYUI_URL","http://127.0.0.1:8188")+"/system_stats", timeout=2).close(); connected=True
