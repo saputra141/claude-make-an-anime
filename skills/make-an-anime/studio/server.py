@@ -109,7 +109,8 @@ class Handler(SimpleHTTPRequestHandler):
                 output.parent.mkdir(parents=True, exist_ok=True)
                 listing = OUT / ("concat-" + uuid.uuid4().hex + ".txt")
                 def quote_concat(path):
-                    return "file '" + str(path).replace("'", "'\\\\''") + "'"\n"
+                    if "'" in str(path) or "\n" in str(path): raise ValueError("Nama file video tidak boleh mengandung tanda petik atau baris baru.")
+                    return "file '" + str(path) + "'"\n"
                 listing.write_text("".join(quote_concat(p) for p in videos), encoding="utf-8")
                 cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(listing)]
                 audio = data.get("audio")
