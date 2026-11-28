@@ -7,7 +7,9 @@ The studio is a mobile-friendly control panel for a **self-hosted** ComfyUI serv
 - Visual style selector (photorealistic, anime 2D, 3D, documentary, fantasy, sci-fi, horror, product).
 - Storyboard/shot editor and JSON saving.
 - Character consistency notes passed with the project metadata.
-- ComfyUI workflow submission through the existing standard-library Python client.
+- Sequential per-shot ComfyUI workflow submission with per-shot prompts and seeds.
+- Workflow template placeholders for prompt, negative prompt, seed, dimensions, duration, style and character notes.
+- Health endpoint reports ComfyUI and FFmpeg availability.
 - FFmpeg concat + optional audio mux to MP4.
 - Ruby bridge class for invoking local ComfyUI from Ruby tasks.
 
@@ -27,7 +29,7 @@ Use a ComfyUI workflow compatible with the Wan version you installed (text-to-vi
 ### LTX-Video
 Use the API-exported workflow for your installed LTX-Video checkpoint and ComfyUI node versions. Include conditioning, latent/video decode and a video save node. The workflow can be text-to-video or image-to-video depending on the installed model.
 
-The UI passes the selected style/storyboard as project metadata; it does not rewrite arbitrary ComfyUI node graphs. Set the prompt, dimensions, frame count, seed and reference-image inputs inside your workflow. A workflow's prompt fields must be configured before running.
+The backend reuses one API workflow template for each shot and replaces explicit placeholders recursively in the JSON. See [FREE-MOTION-WORKFLOWS.md](FREE-MOTION-WORKFLOWS.md) for exact placeholder names and setup. This does not generate or rewrite model-specific node graphs; use the correct prompt, dimensions, frame count, seed and video-save nodes from your own ComfyUI export.
 
 ## Ruby bridge
 ```ruby
@@ -41,7 +43,11 @@ result = Pipeline::FreeLocalComfyUI.new.generate(
 This is an explicit adapter. It does not silently replace existing Fal-backed pipeline steps; select it in your own orchestration when a local workflow is configured.
 
 ## Export
-FFmpeg must be installed and on PATH. Add generated video paths (relative to repository root) and optional audio path in the UI. The exporter concatenates clips and optionally muxes one audio track. It re-encodes to H.264/AAC MP4. It does not yet perform multi-track editing, transitions, subtitles, or automatic per-shot generation from the storyboard.
+FFmpeg must be installed and on PATH. Add generated video paths (relative to repository root) and optional audio path in the UI. The exporter concatenates clips and optionally muxes one audio track. It re-encodes to H.264/AAC MP4. Storyboard generation submits each shot sequentially and automatically fills the export clip list with the returned file paths. Export concatenates clips and optionally muxes one audio track. It does not yet perform multi-track editing, transitions, subtitles or automatic image-reference upload.
+
+## Tests
+
+GitHub Actions runs Python compilation, unit/HTTP tests (including mocked ComfyUI jobs and a real FFmpeg MP4+audio export test), and Ruby syntax checks. This does not validate a particular Wan/LTX checkpoint or execute a GPU video-generation model.
 
 ## Cost, privacy and hardware
 - No paid API fallback exists in these endpoints.
