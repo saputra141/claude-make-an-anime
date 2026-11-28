@@ -21,5 +21,10 @@ class ComfyUITests(unittest.TestCase):
         self.assertIn("9", result)
 
 
+    @patch("free_local_comfyui._request", return_value=b'{"abc123":{"status":{"status_str":"error","messages":["model failed"]},"outputs":{}}}')
+    def test_failed_job_raises_immediately(self, request):
+        with self.assertRaisesRegex(ComfyUIError, "workflow failed"):
+            wait_for_outputs("http://127.0.0.1:8188", "abc123", timeout=1, poll_interval=0)
+
 if __name__ == "__main__":
     unittest.main()
