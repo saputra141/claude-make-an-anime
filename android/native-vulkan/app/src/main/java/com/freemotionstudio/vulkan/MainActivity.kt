@@ -143,21 +143,45 @@ class MainActivity : Activity() {
     }
 
     private fun modelsScreen() {
-        content.addView(label("MODEL LIBRARY", 24f, TEXT, true))
-        content.addView(label("Connect your own ComfyUI instance and manage its installed model workflows.", 13f, MUTED, false).apply { setPadding(0, dp(6), 0, dp(18)) })
-        val entries = listOf(
-            Triple("WAN / LTX VIDEO", "Text-to-video and image-to-video workflows", "Requires compatible video model, custom nodes and substantial GPU memory"),
-            Triple("SDXL / FLUX", "Text-to-image and image editing", "Model license and hardware requirements vary"),
-            Triple("PIPER / KOKORO", "Local speech generation", "Requires a separate local speech runtime")
-        )
-        entries.forEach { (title, desc, note) ->
-            val c = card(PANEL).apply { setPadding(dp(15), dp(15), dp(15), dp(15)) }
-            c.addView(label(title, 14f, CYAN, true))
-            c.addView(label(desc, 13f, TEXT, true).apply { setPadding(0, dp(6), 0, dp(4)) })
-            c.addView(label(note, 11f, MUTED, false))
-            content.addView(c, matchTop(10))
+        content.addView(label("MODEL MANAGER", 24f, TEXT, true))
+        content.addView(label("Live inventory from your connected ComfyUI server.", 13f, MUTED, false).apply { setPadding(0, dp(6), 0, dp(12)) })
+        val address = edit("http://192.168.1.10:8188", false)
+        content.addView(address)
+        val result = label("Not scanned. Connect to a ComfyUI server and refresh.", 12f, MUTED, false).apply {
+            setPadding(0, dp(14), 0, 0); typeface = Typeface.MONOSPACE; setTextIsSelectable(true)
         }
-        content.addView(label("No model is bundled or downloaded automatically. Check each model's license, storage size and RAM/VRAM needs before installing it.", 12f, MUTED, false).apply { setPadding(0, dp(16), 0, 0) })
+        val refresh = actionButton("SCAN INSTALLED MODELS")
+        refresh.setOnClickListener {
+            refresh.isEnabled = false
+            result.text = "Scanning model folders..."
+            io.execute {
+                val base = address.text.toString().trim().trimEnd('/')
+                val folders = listOf("checkpoints", "diffusion_models", "loras", "vae", "text_encoders", "clip", "controlnet", "upscale_models", "embeddings", "hypernetworks", "unet")
+                val report = StringBuilder("COMFYUI MODEL INVENTORY\\n")
+                var success = 0
+                for (folder in folders) {
+                    try {
+                        val data = org.json.JSONArray(request("$base/models/$folder", "GET"))
+                        if (data.length() > 0) {
+                            success++
+                            report.append("\\n").append(folder.uppercase()).append(" (").append(data.length()).append(")\\n")
+                            for (i in 0 until data.length()) report.append(" • ").append(data.optString(i)).append("\\n")
+                        }
+                    } catch (_: Exception) { }
+                }
+                if (success == 0) report.append("\\nNo model folders returned. Check server URL, ComfyUI availability and API access.")
+                runOnUiThread {
+                    result.text = report.toString()
+                    refresh.isEnabled = true
+                }
+            }
+        }
+        content.addView(refresh, matchTop(10))
+        content.addView(result, matchTop(12))
+        val note = card(PANEL).apply { setPadding(dp(14), dp(14), dp(14), dp(14)) }
+        note.addView(label("MODEL SAFETY", 11f, CYAN, true))
+        note.addView(label("This inventory reads model filenames from ComfyUI. It does not download, delete or install files yet. Model downloads require trusted source URLs, license checks and storage-space handling.", 12f, MUTED, false).apply { setPadding(0, dp(7), 0, 0) })
+        content.addView(note, matchTop(16))
     }
 
     private fun gpuScreen() {
