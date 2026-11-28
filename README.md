@@ -306,3 +306,8 @@ This fork is being expanded from anime-only production toward multiple visual st
 **Important status:** the current generation pipeline still uses paid Fal-hosted image/video/audio models. The zero-paid-API local backend is not implemented yet. The goal is a strict `Free Local` mode using local open model workflows (for example through ComfyUI), with no paid fallback. FFmpeg editing is free, but animating a still image with pan/zoom is not the same as AI video generation. Local AI video generation needs capable compute; a phone can control a remote machine, but cannot make a rented GPU free.
 
 See [Free Local Studio implementation plan](docs/FREE-LOCAL-STUDIO.md) for the provider architecture, model candidates, cost policy and acceptance tests.
+
+
+## Free Motion Studio (mobile web control panel)
+
+A local-first, phone-friendly studio is available in [docs/FREE-MOTION-STUDIO.md](docs/FREE-MOTION-STUDIO.md). It includes a style selector, storyboard editor, ComfyUI workflow submission, a Ruby bridge, and FFmpeg MP4/audio export. It supports compatible Wan and LTX workflows through your own ComfyUI installation. It does not provide hosted GPU compute or model weights, and it does not silently use paid APIs.
