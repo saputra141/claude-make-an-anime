@@ -1,4 +1,6 @@
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -86,6 +88,27 @@ class StudioHttpTests(unittest.TestCase):
             self.post("/api/export", {"videos": ["output/does-not-exist.mp4"]})
         self.assertEqual(error.exception.code, 400)
 
+
+    def test_real_ffmpeg_mp4_export_with_audio(self):
+        if not shutil.which("ffmpeg"):
+            self.skipTest("FFmpeg is not installed")
+        with tempfile.TemporaryDirectory(dir=server.OUT) as folder:
+            root = Path(folder)
+            clips = []
+            for index, color in enumerate(("red", "blue")):
+                clip = root / f"clip-{index}.mp4"
+                subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"color=c={color}:s=160x120:r=24:d=1",
+                                "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip)],
+                               check=True, capture_output=True)
+                clips.append(str(clip.relative_to(server.REPO)))
+            audio = root / "tone.wav"
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                            "-c:a", "pcm_s16le", str(audio)], check=True, capture_output=True)
+            output = root / "combined.mp4"
+            result = self.post("/api/export", {"videos": clips, "audio": str(audio.relative_to(server.REPO)),
+                                               "output": str(output.relative_to(server.REPO))})
+            self.assertTrue(result["ok"])
+            self.assertGreater(output.stat().st_size, 1000)
 
 if __name__ == "__main__":
     unittest.main()
