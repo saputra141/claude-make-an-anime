@@ -55,7 +55,7 @@ def wait_for_outputs(base_url: str, prompt_id: str, timeout: int = 3600,
         raw = _request(base_url, "/history/" + urllib.parse.quote(prompt_id, safe=""))
         history = json.loads(raw.decode("utf-8"))
         entry = history.get(prompt_id)
-        if entry and entry.get("outputs"):
+        if entry:
             status = entry.get("status", {})
             if status.get("status_str") == "error":
                 raise ComfyUIError(f"ComfyUI workflow failed: {status}")
