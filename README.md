@@ -284,3 +284,30 @@ https://github.com/user-attachments/assets/b91a89cc-f32b-46f3-95ac-fcf6d19f8e58
 ## License
 
 [MIT](LICENSE)
+
+
+## Free Local ComfyUI runner (early implementation)
+
+A first local-only adapter is available at `skills/make-an-anime/scripts/tools/python/free_local_comfyui.py`. It submits a ComfyUI API-format workflow, waits for completion and downloads generated video/GIF/image files. It uses Python's standard library and does not call paid generation APIs.
+
+See [Free Local ComfyUI setup](docs/FREE-LOCAL-COMFYUI.md). You must run ComfyUI yourself, install a compatible video model/workflow, and export it in API format. No universal model workflow is bundled yet.
+
+```bash
+python3 skills/make-an-anime/scripts/tools/python/free_local_comfyui.py \
+  --server http://127.0.0.1:8188 \
+  --workflow workflows/your_video_workflow_api.json \
+  --output-dir output/free-local
+```
+
+## Free Multimodal Studio direction
+
+This fork is being expanded from anime-only production toward multiple visual styles: 2D/3D anime, photorealistic cinematic video, documentary/nature, fantasy, sci-fi, horror, product and social videos.
+
+**Important status:** the current generation pipeline still uses paid Fal-hosted image/video/audio models. The zero-paid-API local backend is not implemented yet. The goal is a strict `Free Local` mode using local open model workflows (for example through ComfyUI), with no paid fallback. FFmpeg editing is free, but animating a still image with pan/zoom is not the same as AI video generation. Local AI video generation needs capable compute; a phone can control a remote machine, but cannot make a rented GPU free.
+
+See [Free Local Studio implementation plan](docs/FREE-LOCAL-STUDIO.md) for the provider architecture, model candidates, cost policy and acceptance tests.
+
+
+## Free Motion Studio (mobile web control panel)
+
+A local-first, phone-friendly studio is available in [docs/FREE-MOTION-STUDIO.md](docs/FREE-MOTION-STUDIO.md). It includes a style selector, storyboard editor, ComfyUI workflow submission, a Ruby bridge, and FFmpeg MP4/audio export. It supports compatible Wan and LTX workflows through your own ComfyUI installation. It does not provide hosted GPU compute or model weights, and it does not silently use paid APIs.
