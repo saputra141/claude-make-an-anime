@@ -59,7 +59,8 @@ def wait_for_outputs(base_url: str, prompt_id: str, timeout: int = 3600,
             status = entry.get("status", {})
             if status.get("status_str") == "error":
                 raise ComfyUIError(f"ComfyUI workflow failed: {status}")
-            return entry["outputs"]
+            if entry.get("outputs"):
+                return entry["outputs"]
         time.sleep(poll_interval)
     raise ComfyUIError(f"Timed out waiting for ComfyUI job {prompt_id}")
 
