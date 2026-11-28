@@ -15,7 +15,7 @@ import server
 
 class StudioUnitTests(unittest.TestCase):
     def test_workflow_placeholders_are_replaced_recursively(self):
-        graph = {"1": {"inputs": {"text": "{{prompt}}", "seed": "{{seed}"}}}}
+        graph = {"1": {"inputs": {"text": "{{prompt}}", "seed": "{{seed}}"}}}
         rendered = server.render_workflow(graph, {"prompt": "cinematic ocean", "seed": 42})
         self.assertEqual(rendered["1"]["inputs"], {"text": "cinematic ocean", "seed": "42"})
 
