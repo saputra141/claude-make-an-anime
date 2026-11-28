@@ -68,13 +68,23 @@ class MainActivity : Activity() {
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(4), dp(12), dp(10))
         }
+        val tabButtons = mutableMapOf<String, Button>()
         listOf("CREATE", "MODELS", "GPU").forEach { name ->
             val b = Button(this).apply {
                 text = name; isAllCaps = false; textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
                 setTextColor(if (name == selectedTab) BG else MUTED)
                 background = rounded(if (name == selectedTab) CYAN else PANEL, 12)
-                setOnClickListener { selectedTab = name; showTab() }
+                setOnClickListener {
+                    selectedTab = name
+                    tabButtons.forEach { (tab, button) ->
+                        button.setTextColor(if (tab == selectedTab) BG else MUTED)
+                        button.background = rounded(if (tab == selectedTab) CYAN else PANEL, 12)
+                    }
+                    showTab()
+                }
             }
+            tabButtons[name] = b
             tabs.addView(b, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
                 marginStart = dp(4); marginEnd = dp(4)
             })
@@ -157,19 +167,19 @@ class MainActivity : Activity() {
             io.execute {
                 val base = address.text.toString().trim().trimEnd('/')
                 val folders = listOf("checkpoints", "diffusion_models", "loras", "vae", "text_encoders", "clip", "controlnet", "upscale_models", "embeddings", "hypernetworks", "unet")
-                val report = StringBuilder("COMFYUI MODEL INVENTORY\\n")
+                val report = StringBuilder("COMFYUI MODEL INVENTORY\n")
                 var success = 0
                 for (folder in folders) {
                     try {
                         val data = org.json.JSONArray(request("$base/models/$folder", "GET"))
                         if (data.length() > 0) {
                             success++
-                            report.append("\\n").append(folder.uppercase()).append(" (").append(data.length()).append(")\\n")
-                            for (i in 0 until data.length()) report.append(" • ").append(data.optString(i)).append("\\n")
+                            report.append("\n").append(folder.uppercase()).append(" (").append(data.length()).append(")\n")
+                            for (i in 0 until data.length()) report.append(" • ").append(data.optString(i)).append("\n")
                         }
                     } catch (_: Exception) { }
                 }
-                if (success == 0) report.append("\\nNo model folders returned. Check server URL, ComfyUI availability and API access.")
+                if (success == 0) report.append("\nNo model folders returned. Check server URL, ComfyUI availability and API access.")
                 runOnUiThread {
                     result.text = report.toString()
                     refresh.isEnabled = true
@@ -263,9 +273,9 @@ class MainActivity : Activity() {
                             val firstOutput = findFirstOutput(outputs)
                             runOnUiThread {
                                 activityStatus.text = if (firstOutput != null) {
-                                    "GENERATION FINISHED\\nJob: $id\\nOutput: ${firstOutput.first}\\n\\nTap here to open the generated file from your ComfyUI server."
+                                    "GENERATION FINISHED\nJob: $id\nOutput: ${firstOutput.first}\n\nTap here to open the generated file from your ComfyUI server."
                                 } else {
-                                    "GENERATION FINISHED\\nJob: $id\\nNo downloadable image/video output was found in the history response.\\n\\n${outputs?.toString(2) ?: item.toString(2)}"
+                                    "GENERATION FINISHED\nJob: $id\nNo downloadable image/video output was found in the history response.\n\n${outputs?.toString(2) ?: item.toString(2)}"
                                 }
                                 activityStatus.setOnClickListener {
                                     firstOutput?.let { file ->
@@ -282,7 +292,7 @@ class MainActivity : Activity() {
                             break
                         }
                     }
-                    runOnUiThread { activityStatus.text = "Generation running...\\nJob: $id\\nElapsed: ${(attempt + 1) * 2}s" }
+                    runOnUiThread { activityStatus.text = "Generation running...\nJob: $id\nElapsed: ${(attempt + 1) * 2}s" }
                 }
                 if (!completed) runOnUiThread { activityStatus.text = "Still running or timed out waiting. Job ID: $id. Check the ComfyUI queue/history on your server." }
             } catch (e: Exception) {
