@@ -5,17 +5,19 @@ import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.content.Intent
+import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import android.widget.*
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private external fun nativeProbe(): String
-
     companion object {
         init { System.loadLibrary("freemotion_vulkan") }
         private const val BG = 0xFF080D18.toInt()
@@ -23,185 +25,284 @@ class MainActivity : Activity() {
         private const val MUTED = 0xFF91A2BC.toInt()
         private const val TEXT = 0xFFEAF1FF.toInt()
         private const val CYAN = 0xFF50D9E8.toInt()
-        private const val BLUE = 0xFF547BFF.toInt()
+        private const val GREEN = 0xFF72E6AE.toInt()
     }
 
-    private lateinit var report: TextView
-    private lateinit var scanButton: Button
-    private lateinit var status: TextView
-    private lateinit var gpuSummary: TextView
+    private val io = Executors.newSingleThreadExecutor()
+    private lateinit var root: LinearLayout
+    private lateinit var content: LinearLayout
+    private lateinit var server: EditText
+    private lateinit var prompt: EditText
+    private lateinit var workflow: EditText
+    private lateinit var connectionStatus: TextView
+    private lateinit var activityStatus: TextView
+    private lateinit var gpuReport: TextView
+    private lateinit var connectButton: Button
+    private lateinit var generateButton: Button
+    private var connected = false
+    private var selectedTab = "CREATE"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = BG
         window.navigationBarColor = BG
         window.decorView.systemUiVisibility = 0
-
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(BG)
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(12))
         }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            setPadding(dp(20), dp(22), dp(20), dp(24))
-            addView(page)
+        val mark = label("FM", 17f, BG, true).apply {
+            gravity = Gravity.CENTER; background = rounded(CYAN, 14)
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
         }
-
-        val brandRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val brand = column().apply {
+            addView(label("FREE MOTION", 13f, TEXT, true))
+            addView(label("AI STUDIO  •  ANDROID", 10f, MUTED, false))
         }
-        val brandMark = TextView(this).apply {
-            text = "FM"
-            textSize = 17f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(BG)
-            background = rounded(CYAN, 14)
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-        }
-        val brandText = column().apply {
-            addView(label("FREE MOTION", 12f, CYAN, true))
-            addView(label("STUDIO  /  ANDROID", 11f, MUTED, false).apply { setPadding(0, dp(3), 0, 0) })
-        }
-        brandRow.addView(brandMark)
-        brandRow.addView(brandText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        brandRow.addView(label("BETA", 10f, CYAN, true).apply {
-            background = rounded(0x223FDCE8, 30)
-            setPadding(dp(11), dp(6), dp(11), dp(6))
+        header.addView(mark); header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("FREE LOCAL", 10f, GREEN, true).apply {
+            background = rounded(0x2238D99B, 20); setPadding(dp(10), dp(7), dp(10), dp(7))
         })
-        page.addView(brandRow)
-
-        page.addView(label("GPU CONTROL CENTER", 26f, TEXT, true).apply {
-            setPadding(0, dp(30), 0, dp(5))
-        })
-        page.addView(label("Native hardware diagnostics powered by Vulkan", 13f, MUTED, false))
-
-        val hero = card(0xFF14243A.toInt()).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(20))
+        root.addView(header)
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(4), dp(12), dp(10))
         }
-        hero.addView(label("DEVICE GRAPHICS", 11f, CYAN, true))
-        hero.addView(label("Vulkan readiness", 21f, TEXT, true).apply {
-            setPadding(0, dp(9), 0, dp(4))
-        })
-        hero.addView(label("Scan your phone to inspect its GPU, driver and supported queue families.", 13f, MUTED, false))
-        val heroBottom = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(18), 0, 0)
-        }
-        status = label("●  WAITING FOR SCAN", 11f, 0xFFFFC76A.toInt(), true)
-        heroBottom.addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        heroBottom.addView(label("VULKAN API", 10f, MUTED, true))
-        hero.addView(heroBottom)
-        page.addView(hero, margin(top = 22))
-
-        scanButton = Button(this).apply {
-            text = "  SCAN GPU  〉"
-            isAllCaps = false
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF06121C.toInt())
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(CYAN, 0xFF7CA8FF.toInt())
-            ).apply { cornerRadius = dp(16).toFloat() }
-            setPadding(dp(16), dp(7), dp(16), dp(7))
-            setOnClickListener { scan() }
-        }
-        page.addView(scanButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply {
-            topMargin = dp(16)
-        })
-
-        page.addView(label("HARDWARE OVERVIEW", 11f, MUTED, true).apply {
-            setPadding(0, dp(26), 0, dp(10))
-        })
-        val overview = card(PANEL).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }
-        overview.addView(label("DETECTED GRAPHICS DEVICE", 10f, MUTED, true))
-        gpuSummary = label("Not scanned yet", 16f, TEXT, true).apply {
-            setPadding(0, dp(8), 0, 0)
-        }
-        overview.addView(gpuSummary)
-        page.addView(overview)
-
-        page.addView(label("DIAGNOSTIC REPORT", 11f, MUTED, true).apply {
-            setPadding(0, dp(24), 0, dp(10))
-        })
-        val reportCard = card(0xFF0D1523.toInt()).apply {
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }
-        report = label("Your detailed Vulkan report will appear here after scanning.", 12f, 0xFFC8D5E8.toInt(), false).apply {
-            typeface = Typeface.MONOSPACE
-            setTextIsSelectable(true)
-            setLineSpacing(dp(3).toFloat(), 1f)
-        }
-        reportCard.addView(report)
-        page.addView(reportCard)
-
-        page.addView(label("Free Motion Studio  •  Native Vulkan diagnostics", 10f, MUTED, false).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(22), 0, dp(8))
-        })
-
-        setContentView(scroll)
-    }
-
-    private fun scan() {
-        scanButton.isEnabled = false
-        scanButton.text = "SCANNING DEVICE..."
-        status.text = "●  SCANNING HARDWARE"
-        status.setTextColor(CYAN)
-        report.text = "Querying Vulkan loader and physical device..."
-        try {
-            val result = nativeProbe()
-            report.text = result
-            val gpuLine = result.lineSequence().firstOrNull {
-                it.contains("GPU", ignoreCase = true) ||
-                    it.contains("device", ignoreCase = true)
+        listOf("CREATE", "MODELS", "GPU").forEach { name ->
+            val b = Button(this).apply {
+                text = name; isAllCaps = false; textSize = 11f
+                setTextColor(if (name == selectedTab) BG else MUTED)
+                background = rounded(if (name == selectedTab) CYAN else PANEL, 12)
+                setOnClickListener { selectedTab = name; showTab() }
             }
-            gpuSummary.text = gpuLine?.trim()?.take(100) ?: "Scan completed — see diagnostic report"
-            status.text = "●  SCAN COMPLETE"
-            status.setTextColor(0xFF72E6AE.toInt())
-        } catch (e: Exception) {
-            val message = "Probe failed: ${e.message ?: e.javaClass.simpleName}"
-            report.text = message
-            gpuSummary.text = "Unable to read GPU information"
-            status.text = "●  SCAN ERROR"
-            status.setTextColor(0xFFFF7C86.toInt())
-        } finally {
-            scanButton.isEnabled = true
-            scanButton.text = "  SCAN AGAIN  〉"
+            tabs.addView(b, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                marginStart = dp(4); marginEnd = dp(4)
+            })
+        }
+        root.addView(tabs)
+        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
+        content = column().apply { setPadding(dp(18), dp(8), dp(18), dp(28)) }
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+        showTab()
+    }
+
+    private fun showTab() {
+        content.removeAllViews()
+        when (selectedTab) {
+            "CREATE" -> createScreen()
+            "MODELS" -> modelsScreen()
+            else -> gpuScreen()
         }
     }
 
-    private fun label(value: String, size: Float, color: Int, bold: Boolean) =
-        TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            if (bold) typeface = Typeface.DEFAULT_BOLD
+    private fun createScreen() {
+        content.addView(label("AI CREATION WORKSPACE", 23f, TEXT, true))
+        content.addView(label("Create images and video through your own ComfyUI server.", 13f, MUTED, false).apply { setPadding(0, dp(6), 0, dp(18)) })
+        section("1  •  LOCAL GENERATION SERVER")
+        server = edit("http://192.168.1.10:8188", false)
+        content.addView(server)
+        connectionStatus = label("●  NOT CONNECTED", 11f, 0xFFFFC76A.toInt(), true).apply { setPadding(0, dp(10), 0, dp(8)) }
+        content.addView(connectionStatus)
+        connectButton = actionButton("TEST CONNECTION")
+        connectButton.setOnClickListener { testConnection() }
+        content.addView(connectButton, matchTop(8))
+        section("2  •  PROMPT")
+        prompt = edit("A cinematic scene, detailed lighting, smooth camera movement...", true)
+        prompt.minLines = 4
+        content.addView(prompt)
+        section("3  •  COMFYUI API WORKFLOW")
+        content.addView(label("Paste an API-format workflow exported from ComfyUI (Save → API Format). Put the text prompt in a node value as \"__PROMPT__\".", 12f, MUTED, false))
+        workflow = edit("", true).apply {
+            minLines = 7
+            typeface = Typeface.MONOSPACE
+            textSize = 11f
+            hint = "Paste workflow JSON here..."
         }
+        content.addView(workflow, matchTop(8))
+        val load = secondaryButton("LOAD WORKFLOW JSON FILE")
+        load.setOnClickListener {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"
+            }
+            startActivityForResult(i, 42)
+        }
+        content.addView(load, matchTop(8))
+        generateButton = actionButton("GENERATE")
+        generateButton.setOnClickListener { submitWorkflow() }
+        content.addView(generateButton, matchTop(16))
+        activityStatus = label("Ready. Connect to your own ComfyUI server to begin.", 12f, MUTED, false).apply {
+            setPadding(0, dp(14), 0, dp(8)); setTextIsSelectable(true)
+        }
+        content.addView(activityStatus)
+        val note = card(PANEL).apply { setPadding(dp(14), dp(14), dp(14), dp(14)) }
+        note.addView(label("FREE LOCAL POLICY", 11f, CYAN, true))
+        note.addView(label("This app sends jobs only to the server address you enter. It has no paid API fallback. Model files and ComfyUI must already be installed on that server.", 12f, MUTED, false).apply { setPadding(0, dp(7), 0, 0) })
+        content.addView(note, matchTop(14))
+    }
 
+    private fun modelsScreen() {
+        content.addView(label("MODEL LIBRARY", 24f, TEXT, true))
+        content.addView(label("Connect your own ComfyUI instance and manage its installed model workflows.", 13f, MUTED, false).apply { setPadding(0, dp(6), 0, dp(18)) })
+        val entries = listOf(
+            Triple("WAN / LTX VIDEO", "Text-to-video and image-to-video workflows", "Requires compatible video model, custom nodes and substantial GPU memory"),
+            Triple("SDXL / FLUX", "Text-to-image and image editing", "Model license and hardware requirements vary"),
+            Triple("PIPER / KOKORO", "Local speech generation", "Requires a separate local speech runtime")
+        )
+        entries.forEach { (title, desc, note) ->
+            val c = card(PANEL).apply { setPadding(dp(15), dp(15), dp(15), dp(15)) }
+            c.addView(label(title, 14f, CYAN, true))
+            c.addView(label(desc, 13f, TEXT, true).apply { setPadding(0, dp(6), 0, dp(4)) })
+            c.addView(label(note, 11f, MUTED, false))
+            content.addView(c, matchTop(10))
+        }
+        content.addView(label("No model is bundled or downloaded automatically. Check each model's license, storage size and RAM/VRAM needs before installing it.", 12f, MUTED, false).apply { setPadding(0, dp(16), 0, 0) })
+    }
+
+    private fun gpuScreen() {
+        content.addView(label("GPU CONTROL CENTER", 24f, TEXT, true))
+        content.addView(label("Native hardware diagnostics powered by Vulkan", 13f, MUTED, false).apply { setPadding(0, dp(6), 0, dp(18)) })
+        val scan = actionButton("SCAN GPU")
+        scan.setOnClickListener {
+            scan.isEnabled = false
+            gpuReport.text = "Scanning..."
+            io.execute {
+                val result = try { nativeProbe() } catch (e: Exception) { "Probe failed: ${e.message}" }
+                runOnUiThread { gpuReport.text = result; scan.isEnabled = true }
+            }
+        }
+        content.addView(scan)
+        gpuReport = label("Press SCAN GPU to inspect the Vulkan device.", 12f, TEXT, false).apply {
+            typeface = Typeface.MONOSPACE; setTextIsSelectable(true); setPadding(0, dp(16), 0, 0)
+        }
+        content.addView(gpuReport)
+    }
+
+    private fun testConnection() {
+        val base = server.text.toString().trim().trimEnd('/')
+        if (!base.startsWith("http://") && !base.startsWith("https://")) {
+            connectionStatus.text = "Enter a valid http:// or https:// address"; return
+        }
+        connectButton.isEnabled = false
+        connectionStatus.text = "●  CONNECTING..."
+        io.execute {
+            try {
+                val result = request("$base/system_stats", "GET")
+                runOnUiThread {
+                    connected = true
+                    connectionStatus.text = "●  CONNECTED — COMFYUI RESPONDED"
+                    connectionStatus.setTextColor(GREEN)
+                    activityStatus.text = "Server reachable. You can submit an API workflow."
+                    connectButton.isEnabled = true
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    connected = false
+                    connectionStatus.text = "●  CONNECTION FAILED: ${e.message}"
+                    connectionStatus.setTextColor(0xFFFF7C86.toInt())
+                    connectButton.isEnabled = true
+                }
+            }
+        }
+    }
+
+    private fun submitWorkflow() {
+        val base = server.text.toString().trim().trimEnd('/')
+        val p = prompt.text.toString().trim()
+        val raw = workflow.text.toString().trim()
+        if (p.isEmpty() || raw.isEmpty()) {
+            activityStatus.text = "Add a prompt and an API workflow first."; return
+        }
+        if (!raw.contains("\"__PROMPT__\"")) {
+            activityStatus.text = "Workflow needs a quoted \"__PROMPT__\" placeholder in the text encoder node."; return
+        }
+        generateButton.isEnabled = false
+        activityStatus.text = "Submitting workflow to your local server..."
+        io.execute {
+            try {
+                val wf = raw.replace("\"__PROMPT__\"", JSONObject.quote(p))
+                val body = JSONObject().put("prompt", JSONObject(wf)).toString()
+                val response = JSONObject(request("$base/prompt", "POST", body))
+                val id = response.optString("prompt_id")
+                if (id.isBlank()) throw IllegalStateException("Server did not return prompt_id: $response")
+                runOnUiThread { activityStatus.text = "Job queued: $id\nWaiting for generation..." }
+                var completed = false
+                repeat(180) {
+                    Thread.sleep(2000)
+                    val history = JSONObject(request("$base/history/$id", "GET"))
+                    val item = history.optJSONObject(id)
+                    if (item != null) {
+                        val status = item.optJSONObject("status")
+                        if (status?.optBoolean("completed", false) == true || item.has("outputs")) {
+                            val outputs = item.optJSONObject("outputs")
+                            runOnUiThread {
+                                activityStatus.text = "GENERATION FINISHED\nJob: $id\nOutput metadata:\n${outputs?.toString(2) ?: item.toString(2)}\n\nOpen ComfyUI on your server to view or download the result."
+                            }
+                            completed = true
+                            return@repeat
+                        }
+                    }
+                    runOnUiThread { activityStatus.text = "Generation running...\nJob: $id\nElapsed: ${(it + 1) * 2}s" }
+                }
+                if (!completed) runOnUiThread { activityStatus.text = "Still running or timed out waiting. Job ID: $id. Check the ComfyUI queue/history on your server." }
+            } catch (e: Exception) {
+                runOnUiThread { activityStatus.text = "Generation error: ${e.message}" }
+            } finally {
+                runOnUiThread { generateButton.isEnabled = true }
+            }
+        }
+    }
+
+    private fun request(url: String, method: String, body: String? = null): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = method
+        c.connectTimeout = 8000
+        c.readTimeout = 15000
+        c.setRequestProperty("Accept", "application/json")
+        if (body != null) {
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        }
+        val code = c.responseCode
+        val stream = if (code in 200..299) c.inputStream else c.errorStream
+        val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+        c.disconnect()
+        if (code !in 200..299) throw IllegalStateException("HTTP $code: $text")
+        return text
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 42 && resultCode == RESULT_OK) {
+            data?.data?.let { uri: Uri ->
+                contentResolver.openInputStream(uri)?.bufferedReader()?.use { workflow.setText(it.readText()) }
+            }
+        }
+    }
+
+    private fun section(s: String) { content.addView(label(s, 11f, CYAN, true).apply { setPadding(0, dp(18), 0, dp(9)) }) }
+    private fun edit(value: String, multi: Boolean) = EditText(this).apply {
+        setText(value); setTextColor(TEXT); setHintTextColor(MUTED); textSize = 13f
+        setPadding(dp(13), dp(12), dp(13), dp(12))
+        background = rounded(PANEL, 12)
+        if (multi) gravity = Gravity.TOP
+        inputType = if (multi) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+    }
+    private fun actionButton(s: String) = Button(this).apply {
+        text = s; isAllCaps = false; textSize = 14f; typeface = Typeface.DEFAULT_BOLD
+        setTextColor(BG); background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(CYAN, 0xFF7CA8FF.toInt())).apply { cornerRadius = dp(15).toFloat() }
+    }
+    private fun secondaryButton(s: String) = Button(this).apply {
+        text = s; isAllCaps = false; textSize = 11f; setTextColor(CYAN); background = rounded(PANEL, 12)
+    }
+    private fun label(s: String, size: Float, color: Int, bold: Boolean) = TextView(this).apply {
+        text = s; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-    private fun card(color: Int) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = rounded(color, 20)
-    }
-
-    private fun rounded(color: Int, radius: Int = 18) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-    }
-
-    private fun margin(top: Int = 0) = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-    ).apply { topMargin = dp(top) }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun card(color: Int) = column().apply { background = rounded(color, 18) }
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+    private fun matchTop(top: Int) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
