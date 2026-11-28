@@ -260,8 +260,23 @@ class MainActivity : Activity() {
                         val status = item.optJSONObject("status")
                         if (status?.optBoolean("completed", false) == true || item.has("outputs")) {
                             val outputs = item.optJSONObject("outputs")
+                            val firstOutput = findFirstOutput(outputs)
                             runOnUiThread {
-                                activityStatus.text = "GENERATION FINISHED\\nJob: $id\\nOutput metadata:\\n${outputs?.toString(2) ?: item.toString(2)}\\n\\nOpen ComfyUI on your server to view or download the result."
+                                activityStatus.text = if (firstOutput != null) {
+                                    "GENERATION FINISHED\\nJob: $id\\nOutput: ${firstOutput.first}\\n\\nTap here to open the generated file from your ComfyUI server."
+                                } else {
+                                    "GENERATION FINISHED\\nJob: $id\\nNo downloadable image/video output was found in the history response.\\n\\n${outputs?.toString(2) ?: item.toString(2)}"
+                                }
+                                activityStatus.setOnClickListener {
+                                    firstOutput?.let { file ->
+                                        val viewUri = Uri.parse(base).buildUpon().appendPath("view")
+                                            .appendQueryParameter("filename", file.first)
+                                            .appendQueryParameter("subfolder", file.second)
+                                            .appendQueryParameter("type", file.third).build()
+                                        try { startActivity(Intent(Intent.ACTION_VIEW, viewUri)) }
+                                        catch (_: Exception) { activityStatus.text = "Cannot open output URL: $viewUri" }
+                                    }
+                                }
                             }
                             completed = true
                             break
@@ -276,6 +291,24 @@ class MainActivity : Activity() {
                 runOnUiThread { generateButton.isEnabled = true }
             }
         }
+    }
+
+    private fun findFirstOutput(outputs: JSONObject?): Triple<String, String, String>? {
+        if (outputs == null) return null
+        val keys = outputs.keys()
+        while (keys.hasNext()) {
+            val node = outputs.optJSONObject(keys.next()) ?: continue
+            for (kind in listOf("images", "videos", "gifs", "audio")) {
+                val files = node.optJSONArray(kind) ?: continue
+                if (files.length() == 0) continue
+                val file = files.optJSONObject(0) ?: continue
+                val name = file.optString("filename")
+                if (name.isNotBlank()) {
+                    return Triple(name, file.optString("subfolder", ""), file.optString("type", "output"))
+                }
+            }
+        }
+        return null
     }
 
     private fun request(url: String, method: String, body: String? = null): String {
