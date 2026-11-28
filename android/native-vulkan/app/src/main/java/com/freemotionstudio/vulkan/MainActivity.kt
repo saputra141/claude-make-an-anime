@@ -61,7 +61,7 @@ class MainActivity : Activity() {
             addView(label("AI STUDIO  •  ANDROID", 10f, MUTED, false))
         }
         header.addView(mark); header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(label("FREE LOCAL", 10f, GREEN, true).apply {
+        header.addView(label("COMFYUI SERVER", 10f, GREEN, true).apply {
             background = rounded(0x2238D99B, 20); setPadding(dp(10), dp(7), dp(10), dp(7))
         })
         root.addView(header)
