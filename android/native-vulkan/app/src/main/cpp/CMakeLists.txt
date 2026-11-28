@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(freemotion_vulkan LANGUAGES CXX)
+add_library(freemotion_vulkan SHARED native_vulkan.cpp)
+find_library(vulkan-lib vulkan)
+target_link_libraries(freemotion_vulkan ${vulkan-lib})
