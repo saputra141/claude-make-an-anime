@@ -228,7 +228,7 @@ class MainActivity : Activity() {
                 if (id.isBlank()) throw IllegalStateException("Server did not return prompt_id: $response")
                 runOnUiThread { activityStatus.text = "Job queued: $id\nWaiting for generation..." }
                 var completed = false
-                repeat(180) {
+                for (attempt in 0 until 180) {
                     Thread.sleep(2000)
                     val history = JSONObject(request("$base/history/$id", "GET"))
                     val item = history.optJSONObject(id)
@@ -237,13 +237,13 @@ class MainActivity : Activity() {
                         if (status?.optBoolean("completed", false) == true || item.has("outputs")) {
                             val outputs = item.optJSONObject("outputs")
                             runOnUiThread {
-                                activityStatus.text = "GENERATION FINISHED\nJob: $id\nOutput metadata:\n${outputs?.toString(2) ?: item.toString(2)}\n\nOpen ComfyUI on your server to view or download the result."
+                                activityStatus.text = "GENERATION FINISHED\\nJob: $id\\nOutput metadata:\\n${outputs?.toString(2) ?: item.toString(2)}\\n\\nOpen ComfyUI on your server to view or download the result."
                             }
                             completed = true
-                            return@repeat
+                            break
                         }
                     }
-                    runOnUiThread { activityStatus.text = "Generation running...\nJob: $id\nElapsed: ${(it + 1) * 2}s" }
+                    runOnUiThread { activityStatus.text = "Generation running...\\nJob: $id\\nElapsed: ${(attempt + 1) * 2}s" }
                 }
                 if (!completed) runOnUiThread { activityStatus.text = "Still running or timed out waiting. Job ID: $id. Check the ComfyUI queue/history on your server." }
             } catch (e: Exception) {
